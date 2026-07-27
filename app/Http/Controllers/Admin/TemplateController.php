@@ -61,6 +61,7 @@ class TemplateController extends Controller
             'diff' => $this->diff->lines($shipped, $current),
             'previewing' => in_array($view, $this->templates->previewing(), true),
             'lineCount' => substr_count($current, "\n") + 1,
+            'reference' => $this->templates->availableVariables($view),
         ]);
     }
 

@@ -161,7 +161,8 @@
                 @csrf
                 <input type="hidden" name="_method" value="PUT" x-ref="method">
 
-                <div x-data="templateEditor()" class="min-w-0">
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+                <div x-data="templateEditor()" class="min-w-0 lg:col-span-2">
                     <div class="tpl-editor">
                         <pre class="tpl-gutter" x-ref="gutter" aria-hidden="true"></pre>
                         <div class="tpl-stack">
@@ -194,6 +195,123 @@
                         </span>
                     </div>
                 </div>
+
+                {{-- ---------------- Available Variables reference ---------------- --}}
+                <aside class="lg:col-span-1 min-w-0">
+                    <div class="lg:sticky lg:top-20 overflow-hidden rounded-xl bg-white ring-1 ring-shop-line shadow-sm" x-data="{ ref: 'vars' }">
+                        <div class="flex items-center gap-2 border-b border-shop-line bg-slate-50/70 px-3.5 py-3">
+                            <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-brand-600 ring-1 ring-brand-200">
+                                <x-icon name="book" class="h-4 w-4" aria-hidden="true" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-slate-900">Available Reference</p>
+                                <p class="text-xs text-slate-500">Click To Insert At The Cursor</p>
+                            </div>
+                        </div>
+
+                        {{-- Inner tabs: Variables / Components / Blade --}}
+                        <div class="flex gap-1 border-b border-shop-line px-2" role="tablist" aria-label="Reference Sections">
+                            <button type="button" role="tab" x-on:click="ref = 'vars'" :aria-selected="(ref === 'vars').toString()"
+                                class="border-b-2 px-3 py-2.5 -mb-px text-xs font-medium transition"
+                                :class="ref === 'vars' ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'">Variables</button>
+                            <button type="button" role="tab" x-on:click="ref = 'components'" :aria-selected="(ref === 'components').toString()"
+                                class="border-b-2 px-3 py-2.5 -mb-px text-xs font-medium transition"
+                                :class="ref === 'components' ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'">Components</button>
+                            <button type="button" role="tab" x-on:click="ref = 'blade'" :aria-selected="(ref === 'blade').toString()"
+                                class="border-b-2 px-3 py-2.5 -mb-px text-xs font-medium transition"
+                                :class="ref === 'blade' ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'">Blade</button>
+                        </div>
+
+                        <div class="vx-scroll max-h-[30rem] overflow-y-auto p-2.5">
+
+                            {{-- Variables --}}
+                            <div x-show="ref === 'vars'">
+                                <p class="px-1 pb-2 text-[11px] leading-snug text-slate-400">
+                                    A guide read from the shipped template, not a runtime guarantee. Names your controller passes may differ.
+                                </p>
+
+                                <p class="px-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">In This Template</p>
+                                @forelse ($reference['scoped'] as $var)
+                                    <button type="button" x-on:click="tplInsertVar('{{ $var['name'] }}')" data-tip="Insert &#123;&#123; ${{ $var['name'] }} &#125;&#125; at the cursor"
+                                        class="group mt-1 flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition hover:bg-brand-50">
+                                        <code class="shrink-0 font-mono text-[12.5px] font-medium text-brand-700">${{ $var['name'] }}</code>
+                                        @if ($var['desc'])<span class="text-xs leading-snug text-slate-500">{{ $var['desc'] }}</span>@endif
+                                    </button>
+                                @empty
+                                    <p class="px-1 py-2 text-xs text-slate-400">No template-specific variables were detected in the shipped source.</p>
+                                @endforelse
+
+                                @if (count($reference['shared']))
+                                    <p class="mt-4 px-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Always Available</p>
+                                    <p class="px-1 pb-1 text-[11px] leading-snug text-slate-400">{{ $reference['shared_note'] }}</p>
+                                    @foreach ($reference['shared'] as $var)
+                                        <button type="button" x-on:click="tplInsertVar('{{ $var['name'] }}')" data-tip="Insert &#123;&#123; ${{ $var['name'] }} &#125;&#125; at the cursor"
+                                            class="group mt-1 flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition hover:bg-brand-50">
+                                            <code class="shrink-0 font-mono text-[12.5px] font-medium text-slate-700">${{ $var['name'] }}</code>
+                                            @if ($var['desc'])<span class="text-xs leading-snug text-slate-500">{{ $var['desc'] }}</span>@endif
+                                        </button>
+                                    @endforeach
+                                @endif
+                            </div>
+
+                            {{-- Components --}}
+                            <div x-show="ref === 'components'" x-cloak>
+                                <p class="px-1 pb-2 text-[11px] leading-snug text-slate-400">Components you can drop in. Click to insert the tag.</p>
+                                @foreach ($reference['components'] as $comp)
+                                    <button type="button" x-on:click="tplInsertTag('{{ $comp['tag'] }}')"
+                                        @if (count($comp['attrs'])) data-tip="Attributes: {{ implode(', ', $comp['attrs']) }}" @endif
+                                        class="group mt-1 flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition hover:bg-brand-50">
+                                        <code class="shrink-0 font-mono text-[12.5px] font-medium text-brand-700">&lt;{{ $comp['tag'] }}&gt;</code>
+                                        @if (count($comp['attrs']))<span class="truncate text-xs text-slate-400">{{ implode(' ', array_slice($comp['attrs'], 0, 4)) }}</span>@endif
+                                    </button>
+                                @endforeach
+                            </div>
+
+                            {{-- Blade + helpers --}}
+                            <div x-show="ref === 'blade'" x-cloak>
+                                <p class="px-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Blade Basics</p>
+                                @foreach ($reference['blade'] as $b)
+                                    <button type="button" data-code="{{ $b['code'] }}" x-on:click="tplCopy($event.currentTarget.dataset.code)" data-tip="Copy to clipboard"
+                                        class="mt-1 block w-full rounded-lg px-2 py-1.5 text-left transition hover:bg-brand-50">
+                                        <code class="block break-words font-mono text-[12px] font-medium text-slate-800">{{ $b['code'] }}</code>
+                                        <span class="text-[11px] leading-snug text-slate-500">{{ $b['desc'] }}</span>
+                                    </button>
+                                @endforeach
+
+                                <p class="mt-4 px-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Store Helpers</p>
+                                @foreach ($reference['helpers'] as $h)
+                                    <button type="button" data-code="{{ $h['code'] }}" x-on:click="tplCopy($event.currentTarget.dataset.code)" data-tip="Copy to clipboard"
+                                        class="mt-1 block w-full rounded-lg px-2 py-1.5 text-left transition hover:bg-brand-50">
+                                        <code class="block break-words font-mono text-[12px] font-medium text-slate-800">{{ $h['code'] }}</code>
+                                        <span class="text-[11px] leading-snug text-slate-500">{{ $h['desc'] }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+                </div>{{-- /editor + reference grid --}}
+
+                @once
+                    <script>
+                        /* Plain helpers (no Alpine.data registration): insert text at the
+                           editor caret and fire the input event so the highlight layer and
+                           the dirty flag update. */
+                        window.tplInsert = function (text) {
+                            var ta = document.getElementById('template-source');
+                            if (!ta) return;
+                            ta.focus();
+                            var s = ta.selectionStart, e = ta.selectionEnd;
+                            ta.value = ta.value.slice(0, s) + text + ta.value.slice(e);
+                            var pos = s + text.length;
+                            ta.selectionStart = ta.selectionEnd = pos;
+                            ta.dispatchEvent(new Event('input', { bubbles: true }));
+                        };
+                        window.tplInsertVar = function (n) { window.tplInsert('{' + '{ $' + n + ' }' + '}'); };
+                        window.tplInsertTag = function (t) { window.tplInsert('<' + t + '></' + t + '>'); };
+                        window.tplCopy = function (t) { if (navigator.clipboard) navigator.clipboard.writeText(t); };
+                    </script>
+                @endonce
 
                 <div class="section-divider my-6"></div>
 

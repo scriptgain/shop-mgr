@@ -49,100 +49,85 @@
         }">
         <form method="POST" action="{{ route('themes.bulk-destroy') }}" x-ref="bulkForm" class="hidden">@csrf @method('DELETE')</form>
 
-        <x-data-surface>
-            <x-slot:bulk>
-                <div x-show="selected.length" x-cloak class="flex flex-wrap items-center justify-between gap-3 border-b border-brand-200 bg-brand-50 px-4 py-2.5">
-                    <span class="text-sm font-medium text-brand-900"><span x-text="selected.length"></span> Selected</span>
-                    <div class="flex items-center gap-2">
-                        <x-button type="button" variant="ghost" size="sm" x-on:click="selected = []">Clear Selection</x-button>
-                        <x-button type="button" variant="danger" size="sm" icon="trash" x-on:click="$dispatch('open-modal', 'bulk-delete-themes')">Delete Selected</x-button>
+        {{-- Bulk bar, shown once themes are selected. --}}
+        <div x-show="selected.length" x-cloak class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5">
+            <span class="text-sm font-medium text-brand-900"><span x-text="selected.length"></span> Selected</span>
+            <div class="flex items-center gap-2">
+                <x-button type="button" variant="ghost" size="sm" x-on:click="selected = []">Clear Selection</x-button>
+                <x-button type="button" variant="danger" size="sm" icon="trash" x-on:click="$dispatch('open-modal', 'bulk-delete-themes')">Delete Selected</x-button>
+            </div>
+        </div>
+
+        {{-- Card grid: themes are visual, so a grid reads better than a table
+             and never needs to scroll sideways. --}}
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            @foreach ($themes as $theme)
+                <div @class([
+                    'relative flex min-w-0 flex-col rounded-2xl bg-white p-5 ring-1 ring-inset transition',
+                    'ring-2 ring-brand-400' => $theme->is_active,
+                    'ring-slate-200 hover:ring-slate-300' => ! $theme->is_active,
+                ])>
+                    @if (! $theme->is_preset && ! $theme->is_active)
+                        <div class="absolute right-4 top-4">@include('admin._select-toggle', ['id' => $theme->id])</div>
+                    @endif
+
+                    <div class="min-w-0 pr-8">
+                        <a href="{{ route('themes.edit', $theme) }}" class="font-semibold text-slate-900 hover:text-brand-700">{{ $theme->name }}</a>
+                        <p class="mt-0.5 text-[11px] text-slate-400">{{ $theme->typographyLabel() }}</p>
+                    </div>
+
+                    <div class="mt-3 flex flex-wrap items-center gap-1.5">
+                        @if ($theme->is_active)<x-badge color="success" dot>Active</x-badge>@endif
+                        @if ($theme->id === $previewId)<x-badge color="warn" dot>Previewing</x-badge>@endif
+                        @if ($theme->is_preset)<x-badge color="neutral">Shipped Preset</x-badge>@endif
+                    </div>
+
+                    <div class="mt-4 flex flex-wrap items-center gap-1.5">
+                        @foreach ($theme->swatches() as $swatch)
+                            <span class="inline-block h-7 w-7 rounded-lg ring-1 ring-inset ring-slate-200"
+                                  style="background: {{ $swatch['color'] }}"
+                                  data-tip="{{ $swatch['label'] }}: {{ $swatch['color'] }}"></span>
+                        @endforeach
+                    </div>
+
+                    @if ($theme->description)
+                        <p class="mt-3 text-sm leading-relaxed text-slate-500">{{ $theme->description }}</p>
+                    @endif
+
+                    <div class="mt-auto flex flex-wrap items-center gap-1 border-t border-slate-100 pt-4">
+                        @unless ($theme->is_active)
+                            <form method="POST" action="{{ route('themes.preview', $theme) }}">
+                                @csrf
+                                <x-icon-button type="submit" icon="eye" title="Preview This Theme" />
+                            </form>
+                            <x-confirm-action
+                                name="activate-theme-{{ $theme->id }}"
+                                :action="route('themes.activate', $theme)"
+                                title="Make This The Live Theme?"
+                                :message="'Every visitor will see \'' . $theme->name . '\' immediately. Nothing else changes: your products, orders and templates are untouched, and you can switch back at any time.'"
+                                confirm="Activate Theme"
+                                confirm-icon="check">
+                                <x-icon-button icon="check-circle" title="Activate Theme" variant="brand" />
+                            </x-confirm-action>
+                        @endunless
+                        <x-icon-button href="{{ route('themes.edit', $theme) }}" icon="edit" title="Edit Theme" />
+                        <form method="POST" action="{{ route('themes.duplicate', $theme) }}">
+                            @csrf
+                            <x-icon-button type="submit" icon="copy" title="Duplicate Theme" />
+                        </form>
+                        <x-icon-button href="{{ route('themes.export', $theme) }}" icon="download" title="Export As JSON" />
+                        @if (! $theme->is_preset && ! $theme->is_active)
+                            <x-delete-button
+                                :action="route('themes.destroy', $theme)"
+                                name="del-theme-{{ $theme->id }}"
+                                label="Delete Theme"
+                                title="Delete This Theme?"
+                                :message="'\'' . $theme->name . '\' will be removed. Your storefront is not affected because this theme is not active. Export it first if you might want it back.'" />
+                        @endif
                     </div>
                 </div>
-            </x-slot:bulk>
-
-            <x-table flush>
-                <thead>
-                    <tr>
-                        <th class="vx-col-select"><span class="sr-only">Select</span>@include('admin._select-all-toggle')</th>
-                        <th>Theme</th>
-                        <th>Palette</th>
-                        <th>State</th>
-                        <th class="vx-col-actions">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($themes as $theme)
-                        <tr class="vx-rail {{ $theme->is_active ? 'vx-rail-info' : 'vx-rail-none' }}">
-                            <td class="vx-col-select">
-                                @if (! $theme->is_preset && ! $theme->is_active)
-                                    @include('admin._select-toggle', ['id' => $theme->id])
-                                @endif
-                            </td>
-                            <td>
-                                <a href="{{ route('themes.edit', $theme) }}" class="font-medium text-slate-900 hover:text-brand-700">{{ $theme->name }}</a>
-                                @if ($theme->description)<span class="mt-0.5 block text-xs text-slate-500">{{ $theme->description }}</span>@endif
-                                <span class="mt-1 block text-[11px] text-slate-400">{{ $theme->typographyLabel() }}</span>
-                            </td>
-                            <td>
-                                <span class="flex items-center gap-1.5">
-                                    @foreach ($theme->swatches() as $swatch)
-                                        <span class="inline-block h-5 w-5 rounded-md ring-1 ring-inset ring-slate-300"
-                                              style="background: {{ $swatch['color'] }}"
-                                              data-tip="{{ $swatch['label'] }}: {{ $swatch['color'] }}"></span>
-                                    @endforeach
-                                </span>
-                            </td>
-                            <td>
-                                <span class="flex flex-wrap items-center gap-1.5">
-                                    @if ($theme->is_active)
-                                        <x-badge color="success" dot>Active</x-badge>
-                                    @endif
-                                    @if ($theme->id === $previewId)
-                                        <x-badge color="warn" dot>Previewing</x-badge>
-                                    @endif
-                                    @if ($theme->is_preset)
-                                        <x-badge color="neutral">Shipped Preset</x-badge>
-                                    @endif
-                                </span>
-                            </td>
-                            <td class="vx-col-actions">
-                                <div class="flex items-center justify-end gap-1">
-                                    @unless ($theme->is_active)
-                                        <form method="POST" action="{{ route('themes.preview', $theme) }}">
-                                            @csrf
-                                            <x-icon-button type="submit" icon="eye" title="Preview This Theme" />
-                                        </form>
-                                        <x-confirm-action
-                                            name="activate-theme-{{ $theme->id }}"
-                                            :action="route('themes.activate', $theme)"
-                                            title="Make This The Live Theme?"
-                                            :message="'Every visitor will see \'' . $theme->name . '\' immediately. Nothing else changes: your products, orders and templates are untouched, and you can switch back at any time.'"
-                                            confirm="Activate Theme"
-                                            confirm-icon="check">
-                                            <x-icon-button icon="check-circle" title="Activate Theme" variant="brand" />
-                                        </x-confirm-action>
-                                    @endunless
-                                    <x-icon-button href="{{ route('themes.edit', $theme) }}" icon="edit" title="Edit Theme" />
-                                    <form method="POST" action="{{ route('themes.duplicate', $theme) }}">
-                                        @csrf
-                                        <x-icon-button type="submit" icon="copy" title="Duplicate Theme" />
-                                    </form>
-                                    <x-icon-button href="{{ route('themes.export', $theme) }}" icon="download" title="Export As JSON" />
-                                    @if (! $theme->is_preset && ! $theme->is_active)
-                                        <x-delete-button
-                                            :action="route('themes.destroy', $theme)"
-                                            name="del-theme-{{ $theme->id }}"
-                                            label="Delete Theme"
-                                            title="Delete This Theme?"
-                                            :message="'\'' . $theme->name . '\' will be removed. Your storefront is not affected because this theme is not active. Export it first if you might want it back.'" />
-                                    @endif
-                                </div>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </x-table>
-        </x-data-surface>
+            @endforeach
+        </div>
 
         <x-modal name="bulk-delete-themes" title="Delete Selected Themes?" icon="warning" tone="danger" maxWidth="max-w-md">
             These themes will be removed. The active theme and shipped presets are never deleted, so anything of that
