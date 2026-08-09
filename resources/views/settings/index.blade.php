@@ -40,6 +40,9 @@
             ],
         ];
         $isAdmin = auth()->user()?->isAdmin() ?? false;
+        // Host & SSL is hidden on the public demo: it publishes the server's
+        // real public IP, its hostname and the certificate paths.
+        $hidden = \App\Http\Middleware\DemoMode::active() ? ['settings.host.edit'] : [];
     @endphp
 
     <div class="space-y-8">
@@ -47,7 +50,7 @@
             @php
                 $visible = array_values(array_filter(
                     $tiles,
-                    fn ($t) => \Illuminate\Support\Facades\Route::has($t[3]) && (! $t[4] || $isAdmin)
+                    fn ($t) => \Illuminate\Support\Facades\Route::has($t[3]) && (! $t[4] || $isAdmin) && ! in_array($t[3], $hidden, true)
                 ));
             @endphp
             @if (count($visible))
